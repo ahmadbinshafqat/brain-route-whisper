@@ -4,12 +4,15 @@
 <section class="hero">
   <div class="hero-copy">
     <p class="eyebrow">Route Whisper</p>
-    <h1>Turn a list of places into a practical walking route.</h1>
-    <p class="lede">Paste your stops, choose the route behavior that fits your day, and get an ordered itinerary with a shareable map.</p>
+    <h1>Plan a smarter walking route.</h1>
+    <p class="lede">
+      Paste 5-20 stops and Route Whisper will geocode, optimize, and map a lightweight walking route.
+      Add friendly labels and short notes so the plan keeps the context you need when you arrive.
+    </p>
   </div>
 </section>
 
-<section class="card planner-card">
+<section class="planner-card">
   <form method="post" class="trip-form">
     {% csrf_token %}
 
@@ -17,46 +20,44 @@
       <div class="form-errors">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <div class="form-group">
-      <label for="{{ form.stops.id_for_label }}">{{ form.stops.label }}</label>
-      {{ form.stops }}
-      {% if form.stops.help_text %}<p class="help-text">{{ form.stops.help_text }}</p>{% endif %}
-      {% for error in form.stops.errors %}<p class="error-text">{{ error }}</p>{% endfor %}
+    <div class="field-group">
+      <label for="{{ form.title.id_for_label }}">Trip title</label>
+      {{ form.title }}
+      {% for error in form.title.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
 
-    <div class="preference-panel">
-      <div class="preference-heading">
-        <h2>Route preferences</h2>
-        <p>Adjust how Route Whisper orders your itinerary before planning.</p>
-      </div>
-
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="{{ form.optimization_goal.id_for_label }}">{{ form.optimization_goal.label }}</label>
-          {{ form.optimization_goal }}
-          {% if form.optimization_goal.help_text %}<p class="help-text">{{ form.optimization_goal.help_text }}</p>{% endif %}
-          {% for error in form.optimization_goal.errors %}<p class="error-text">{{ error }}</p>{% endfor %}
-        </div>
-
-        <div class="form-group">
-          <label for="{{ form.anchor_stop.id_for_label }}">{{ form.anchor_stop.label }}</label>
-          {{ form.anchor_stop }}
-          {% if form.anchor_stop.help_text %}<p class="help-text">{{ form.anchor_stop.help_text }}</p>{% endif %}
-          {% for error in form.anchor_stop.errors %}<p class="error-text">{{ error }}</p>{% endfor %}
-        </div>
-      </div>
-
-      <label class="checkbox-row" for="{{ form.preserve_order.id_for_label }}">
-        {{ form.preserve_order }}
-        <span>
-          <strong>{{ form.preserve_order.label }}</strong>
-          <small>{{ form.preserve_order.help_text }}</small>
-        </span>
-      </label>
-      {% for error in form.preserve_order.errors %}<p class="error-text">{{ error }}</p>{% endfor %}
+    <div class="field-group">
+      <label for="{{ form.stops_text.id_for_label }}">Stops</label>
+      {{ form.stops_text }}
+      <p class="help-text">{{ form.stops_text.help_text }}</p>
+      {% for error in form.stops_text.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
 
-    <button type="submit" class="button primary-button">Plan my route</button>
+    <div class="format-help">
+      <h2>Input examples</h2>
+      <ul>
+        <li><code>Eiffel Tower</code></li>
+        <li><code>Meeting point @ Eiffel Tower # Meet by the south entrance</code></li>
+        <li><code>Main entrance | Louvre Museum | Use the pyramid entrance</code></li>
+        <li><code>Coffee stop | 40.7536,-73.9832 | Grab mobile order</code></li>
+      </ul>
+    </div>
+
+    <button type="submit" class="primary-button">Optimize my route</button>
   </form>
 </section>
+
+{% if recent_trips %}
+<section class="recent-trips">
+  <h2>Recent trips</h2>
+  <div class="trip-grid">
+    {% for trip in recent_trips %}
+      <a href="{{ trip.get_absolute_url }}" class="trip-tile">
+        <strong>{{ trip.title }}</strong>
+        <span>{{ trip.stops.count }} stops · {{ trip.total_distance_km|floatformat:1 }} km</span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

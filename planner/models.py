@@ -1,45 +1,46 @@
-import uuid
-
 from django.db import models
 from django.urls import reverse
 
 
 class Trip(models.Model):
-    title = models.CharField(max_length=200, blank=True, default="")
-    raw_stops = models.TextField(blank=True, default="")
+    title = models.CharField(max_length=160, default="Untitled trip")
+    share_slug = models.SlugField(max_length=64, unique=True, blank=True)
     total_distance_km = models.FloatField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
-    share_id = models.UUIDField(default=uuid.uuid4, unique=True, db_index=True, editable=False)
-    map_center_lat = models.FloatField(null=True, blank=True)
-    map_center_lng = models.FloatField(null=True, blank=True)
-    map_zoom = models.PositiveSmallIntegerField(default=13)
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self):
-        if self.title:
-            return self.title
-        return f"Trip {self.created_at:%Y-%m-%d %H:%M}"
+        return self.title
 
     def get_absolute_url(self):
-        return reverse("planner:trip_detail", kwargs={"share_id": self.share_id})
-
-    @property
-    def ordered_stops(self):
-        return self.stops.order_by("order")
+        if self.share_slug:
+            return reverse("planner:trip_detail", kwargs={"share_slug": self.share_slug})
+        return reverse("planner:trip_detail", kwargs={"pk": self.pk})
 
 
 class Stop(models.Model):
     trip = models.ForeignKey(Trip, related_name="stops", on_delete=models.CASCADE)
     name = models.CharField(max_length=255)
-    query = models.CharField(max_length=500, blank=True, default="")
+    label = models.CharField(max_length=120, blank=True)
+    note = models.CharField(max_length=280, blank=True)
     latitude = models.FloatField()
     longitude = models.FloatField()
-    order = models.PositiveIntegerField()
+    order = models.PositiveIntegerField(default=0)
 
     class Meta:
-        ordering = ["order"]
+        ordering = ["order", "id"]
 
     def __str__(self):
-        return f"{self.order + 1}. {self.name}"
+        if self.label:
+            return f"{self.label} ({self.name})"
+        return self.name
+
+    @property
+    def display_label(self):
+        return self.label or self.name
+
+    @property
+    def has_context(self):
+        return bool(self.label or self.note)

@@ -1,59 +1,98 @@
+from dataclasses import dataclass
+
 from django import forms
 
 
+MIN_STOPS = 5
+MAX_STOPS = 20
+
+
+@dataclass
+class ParsedStop:
+    address: str
+    label: str = ""
+    note: str = ""
+
+
 class TripForm(forms.Form):
-    OPTIMIZATION_BALANCED = "balanced"
-    OPTIMIZATION_DISTANCE = "distance"
-
-    OPTIMIZATION_CHOICES = (
-        (OPTIMIZATION_BALANCED, "Balanced optimization"),
-        (OPTIMIZATION_DISTANCE, "Minimize total distance"),
-    )
-
-    stops = forms.CharField(
-        label="Places to visit",
-        widget=forms.Textarea(
+    title = forms.CharField(
+        max_length=160,
+        required=False,
+        widget=forms.TextInput(
             attrs={
-                "rows": 10,
-                "placeholder": "Eiffel Tower\nLouvre Museum\nNotre-Dame Cathedral\nLuxembourg Gardens\nArc de Triomphe",
+                "placeholder": "Saturday museum walk",
+                "class": "form-control",
             }
         ),
-        help_text="Enter one stop per line. Use 5-20 stops for best results.",
     )
-    optimization_goal = forms.ChoiceField(
-        label="Route preference",
-        choices=OPTIMIZATION_CHOICES,
-        initial=OPTIMIZATION_BALANCED,
-        help_text="Balanced uses the original Route Whisper heuristic. Distance applies a stronger improvement pass.",
-    )
-    preserve_order = forms.BooleanField(
-        label="Preserve my pasted stop order",
-        required=False,
-        help_text="Skip optimization and keep stops exactly as entered.",
-    )
-    anchor_stop = forms.CharField(
-        label="Start from this stop (optional)",
-        required=False,
-        max_length=200,
-        widget=forms.TextInput(attrs={"placeholder": "Example: Louvre Museum or 2"}),
-        help_text="Enter a stop name or line number to force the route to start there.",
+    stops_text = forms.CharField(
+        label="Stops",
+        help_text="Enter one stop per line. Optional: Label | Address | Note, or Label @ Address # Note.",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 12,
+                "placeholder": "Meeting point | Eiffel Tower | Meet by the south entrance\nLouvre Museum # Use the pyramid entrance\nNotre-Dame Cathedral\nLuxembourg Gardens\nArc de Triomphe",
+                "class": "form-control stop-input",
+            }
+        ),
     )
 
-    def clean_stops(self):
-        value = self.cleaned_data["stops"]
-        lines = [line.strip() for line in value.splitlines() if line.strip()]
-        if len(lines) < 2:
-            raise forms.ValidationError("Enter at least 2 stops to plan a route.")
-        if len(lines) > 20:
-            raise forms.ValidationError("Please limit each trip to 20 stops.")
-        return "\n".join(lines)
+    def clean_stops_text(self):
+        raw_text = self.cleaned_data["stops_text"]
+        parsed_stops = []
 
-    def clean_anchor_stop(self):
-        return self.cleaned_data.get("anchor_stop", "").strip()
+        for line in raw_text.splitlines():
+            parsed = self.parse_stop_line(line)
+            if parsed:
+                parsed_stops.append(parsed)
 
-    def get_preferences(self):
-        return {
-            "optimization_goal": self.cleaned_data.get("optimization_goal", self.OPTIMIZATION_BALANCED),
-            "preserve_order": bool(self.cleaned_data.get("preserve_order")),
-            "anchor_stop": self.cleaned_data.get("anchor_stop", "").strip(),
-        }
+        if len(parsed_stops) < MIN_STOPS:
+            raise forms.ValidationError(f"Please enter at least {MIN_STOPS} stops.")
+        if len(parsed_stops) > MAX_STOPS:
+            raise forms.ValidationError(f"Please enter no more than {MAX_STOPS} stops.")
+
+        self.parsed_stops = parsed_stops
+        return raw_text
+
+    @staticmethod
+    def parse_stop_line(line):
+        text = line.strip()
+        if not text:
+            return None
+
+        label = ""
+        note = ""
+        address = text
+
+        if "|" in text:
+            parts = [part.strip() for part in text.split("|")]
+            parts = [part for part in parts if part]
+            if len(parts) >= 3:
+                label, address = parts[0], parts[1]
+                note = " | ".join(parts[2:])
+            elif len(parts) == 2:
+                first, second = parts
+                if _looks_like_note(second):
+                    address, note = first, second
+                else:
+                    label, address = first, second
+            elif len(parts) == 1:
+                address = parts[0]
+        else:
+            if "#" in text:
+                text, note = [part.strip() for part in text.split("#", 1)]
+            if " @ " in text:
+                label, address = [part.strip() for part in text.split(" @ ", 1)]
+            else:
+                address = text.strip()
+
+        if not address:
+            raise forms.ValidationError("Each stop needs an address or place name.")
+
+        return ParsedStop(address=address[:255], label=label[:120], note=note[:280])
+
+
+def _looks_like_note(value):
+    lower = value.lower()
+    note_markers = ("meet", "use ", "enter", "entrance", "door", "gate", "call", "pickup", "delivery", "leave", "ask", "bring")
+    return any(marker in lower for marker in note_markers) or len(value) > 80

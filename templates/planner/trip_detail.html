@@ -1,57 +1,47 @@
 {% extends "base.html" %}
-{% load static %}
+{% load json_script %}
 
 {% block content %}
-<section class="trip-header card">
+<section class="trip-header">
   <div>
-    <p class="eyebrow">Your optimized trip</p>
-    <h1>{% if trip.title %}{{ trip.title }}{% else %}Route plan{% endif %}</h1>
-    <p class="lede">Estimated straight-line walking distance: <strong>{{ total_distance_km }} km</strong></p>
+    <p class="eyebrow">Optimized route</p>
+    <h1>{{ trip.title }}</h1>
+    <p class="lede">{{ stops|length }} stops · {{ trip.total_distance_km|floatformat:1 }} km estimated straight-line walking distance</p>
   </div>
-  <a class="button secondary-button" href="/">Plan another route</a>
+  <a class="secondary-button" href="{% url 'planner:home' %}">Plan another route</a>
 </section>
 
-<section class="preference-summary card">
-  <h2>Route preferences used</h2>
-  <div class="preference-chips">
-    <span class="chip">{{ preference_labels.optimization_goal|default:"Balanced optimization" }}</span>
-    <span class="chip">Preserve order: {{ preference_labels.preserve_order|default:"No" }}</span>
-    <span class="chip">Start: {{ preference_labels.anchor_stop|default:"First optimized stop" }}</span>
-  </div>
-</section>
-
-<section class="trip-layout">
-  <div class="card stop-list-card">
-    <h2>Stops</h2>
+<section class="route-layout">
+  <div class="route-panel">
+    <h2>Stop order</h2>
     <ol class="stop-list">
       {% for stop in stops %}
-        <li>
-          <div class="stop-row">
-            <span class="stop-number">{{ forloop.counter }}</span>
-            <div>
-              <strong>{{ stop.name }}</strong>
-              {% if stop.display_name and stop.display_name != stop.name %}
-                <small>{{ stop.display_name }}</small>
-              {% endif %}
-              <small>{{ stop.lat }}, {{ stop.lng }}</small>
+        <li class="stop-item">
+          <div class="stop-marker">{{ forloop.counter }}</div>
+          <div class="stop-content">
+            <div class="stop-title-row">
+              <strong class="stop-label">{{ stop.display_label }}</strong>
+              {% if stop.label %}<span class="address-label">{{ stop.name }}</span>{% endif %}
             </div>
+            {% if stop.note %}
+              <p class="stop-note">{{ stop.note }}</p>
+            {% endif %}
+            <p class="coordinates">{{ stop.latitude|floatformat:5 }}, {{ stop.longitude|floatformat:5 }}</p>
           </div>
         </li>
-      {% empty %}
-        <li>No stops were saved for this trip.</li>
       {% endfor %}
     </ol>
   </div>
 
-  <div class="card map-card">
-    <h2>Map</h2>
-    <div id="map" class="route-map" data-stops='{{ stops_json|escapejs }}' data-points='{{ map_points_json|escapejs }}'></div>
+  <div class="map-panel">
+    <div id="map" class="route-map"></div>
   </div>
 </section>
 
+{{ map_points|json_script:"map-points" }}
 <script>
-  window.ROUTE_WHISPER_STOPS = JSON.parse('{{ stops_json|escapejs }}');
-  window.ROUTE_WHISPER_POINTS = JSON.parse('{{ map_points_json|escapejs }}');
+  window.ROUTE_WHISPER_POINTS = JSON.parse(document.getElementById("map-points").textContent);
 </script>
-<script src="{% static 'js/map.js' %}"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="/static/js/map.js"></script>
 {% endblock %}

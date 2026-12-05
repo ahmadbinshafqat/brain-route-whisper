@@ -1,31 +1,49 @@
-# Changes: Editable route preferences
+# Changes: stop notes and address labels
 
-Added user-selectable route preferences to the trip planning flow.
+Added a small trip-planning UX enhancement that lets users keep context with each stop.
 
 ## What changed
 
-- Added route preference fields to the planner form:
-  - Optimization goal: balanced route or minimize total distance
-  - Preserve pasted stop order
-  - Optional anchor/start stop
-- Updated route optimization service to respect preferences end-to-end.
-- Updated the home page to expose the new controls.
-- Updated trip detail page to show the preferences used for the route.
-- Added lightweight styling for preference controls and route metadata.
+- Added `label` and `note` fields to `Stop` records.
+- Added migration `planner/migrations/0003_stop_notes.py`.
+- Updated trip input parsing to support optional labels and notes per line.
+- Updated route creation so labels and notes are saved with optimized stops.
+- Updated the home page with examples for the new input formats.
+- Updated the trip detail page to display friendly labels, original addresses, and stop notes in the optimized route.
+- Added CSS for label/note presentation.
 
-## Integration notes
+## Supported input formats
 
-No database migration is required. Preferences are saved into existing JSON/text route payload fields when available and are also rendered directly after planning.
+Existing one-location-per-line input still works:
 
-Run the app with the existing project instructions:
+```text
+Eiffel Tower
+Louvre Museum
+Notre-Dame Cathedral
+```
+
+New optional context formats:
+
+```text
+Meeting point @ Eiffel Tower # Meet by the south entrance
+Main entrance | Louvre Museum | Use the pyramid entrance
+Coffee stop | 40.7536,-73.9832 | Grab mobile order
+```
+
+Format rules:
+
+- `Label | Address | Note`
+- `Label | Address`
+- `Address | Note`
+- `Label @ Address # Note`
+- `Address # Note`
+
+## Integration
+
+Run migrations after pulling this change:
 
 ```bash
 python manage.py migrate
-python manage.py runserver
 ```
 
-or:
-
-```bash
-docker compose up --build
-```
+Then start the app as usual with the repo README instructions.
